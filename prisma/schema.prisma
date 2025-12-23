@@ -1,0 +1,139 @@
+// Prisma Schema for SCope
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Users table (optional - for future authentication)
+model User {
+  id            String         @id @default(uuid())
+  email         String?        @unique
+  name          String?
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+  conversations Conversation[]
+
+  @@map("users")
+}
+
+// Conversations table
+model Conversation {
+  id          String        @id @default(uuid())
+  userId      String?       @map("user_id")
+  sessionId   String        @unique @map("session_id")
+  title       String?
+  status      String        @default("active") // active, completed, archived
+  metadata    Json?         // Store extracted fields
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+  user        User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages    Message[]
+  searchQuery SearchQuery[]
+
+  @@index([sessionId])
+  @@index([userId])
+  @@map("conversations")
+}
+
+// Messages table (chat history)
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String       @map("conversation_id")
+  role           String // user, assistant, system
+  content        String       @db.Text
+  metadata       Json? // Store structured data from agent
+  createdAt      DateTime     @default(now()) @map("created_at")
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@map("messages")
+}
+
+// Search queries table
+model SearchQuery {
+  id                 String       @id @default(uuid())
+  conversationId     String       @map("conversation_id")
+  serviceKeywords    String[]     @map("service_keywords")
+  targetIndustries   String[]     @map("target_industries")
+  targetLocations    String[]     @map("target_locations")
+  companySize        String?      @map("company_size")
+  numberOfLeads      Int?         @map("number_of_leads")
+  status             String       @default("pending") // pending, processing, completed, failed
+  googleSearchQuery  String?      @map("google_search_query") @db.Text
+  totalLeadsFound    Int          @default(0) @map("total_leads_found")
+  createdAt          DateTime     @default(now()) @map("created_at")
+  completedAt        DateTime?    @map("completed_at")
+  conversation       Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  leads              Lead[]
+  jobs               Job[]
+
+  @@index([conversationId])
+  @@index([status])
+  @@map("search_queries")
+}
+
+// Leads table (main data storage)
+model Lead {
+  id                       String      @id @default(uuid())
+  searchQueryId            String      @map("search_query_id")
+  // Personal Information
+  fullName                 String?     @map("full_name")
+  personTitle              String?     @map("person_title")
+  personEmail              String?     @map("person_email")
+  personPhone              String?     @map("person_phone")
+  personLocation           String?     @map("person_location")
+  personLinkedinUrl        String?     @map("person_linkedin_url") @db.Text
+  // Organization Information
+  organizationName         String?     @map("organization_name")
+  organizationIndustry     String?     @map("organization_industry")
+  organizationNumEmployees Int?        @map("organization_num_employees")
+  organizationWebsite      String?     @map("organization_website") @db.Text
+  organizationLinkedinUrl  String?     @map("organization_linkedin_url") @db.Text
+  // Email Verification
+  emailStatus              String?     @map("email_status") // valid, invalid, accept_all_valid, in_progress
+  emailVerified            Boolean     @default(false) @map("email_verified")
+  hunterScore              Int?        @map("hunter_score")
+  // AI Scoring & Enrichment
+  aiScore                  Int?        @map("ai_score") // 0-100
+  scoreBreakdown           Json?       @map("score_breakdown") // {authority_score, company_fit, etc.}
+  serviceTags              String[]    @map("service_tags")
+  summary                  String?     @db.Text
+  companyIntelligence      String?     @map("company_intelligence") @db.Text
+  // Metadata
+  dataCompleteness         Int?        @map("data_completeness") // 0-100
+  contentSource            String?     @map("content_source") // LinkedIn Posts, Website Content, Both
+  source                   String?     @default("Apollo via Apify")
+  enrichedAt               DateTime?   @map("enriched_at")
+  createdAt                DateTime    @default(now()) @map("created_at")
+  searchQuery              SearchQuery @relation(fields: [searchQueryId], references: [id], onDelete: Cascade)
+
+  @@index([searchQueryId])
+  @@index([personEmail])
+  @@index([organizationName])
+  @@index([aiScore])
+  @@index([emailVerified])
+  @@map("leads")
+}
+
+// Job status tracking
+model Job {
+  id            String      @id @default(uuid())
+  searchQueryId String      @map("search_query_id")
+  jobType       String      @map("job_type") // scrape, verify, enrich
+  status        String      @default("pending") // pending, processing, completed, failed
+  progress      Int         @default(0) // 0-100
+  errorMessage  String?     @map("error_message") @db.Text
+  createdAt     DateTime    @default(now()) @map("created_at")
+  startedAt     DateTime?   @map("started_at")
+  completedAt   DateTime?   @map("completed_at")
+  searchQuery   SearchQuery @relation(fields: [searchQueryId], references: [id], onDelete: Cascade)
+
+  @@index([searchQueryId])
+  @@index([status])
+  @@map("jobs")
+}
