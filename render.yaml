@@ -1,0 +1,72 @@
+services:
+  # Main Web Application
+  - type: web
+    name: scope-web
+    env: node
+    repo: https://github.com/abdullah-wpcoderrs/LeadScope-Test.git
+    buildCommand: npm install && npm run build
+    startCommand: npm run start
+    plan: starter
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: scope-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: scope-redis
+          property: connectionString
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: HUNTER_API_KEY
+        sync: false
+      - key: APIFY_API_TOKEN
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: GOOGLE_CSE_ID
+        sync: false
+
+  # Background Worker
+  - type: worker
+    name: scope-worker
+    env: node
+    repo: https://github.com/abdullah-wpcoderrs/LeadScope-Test.git
+    buildCommand: npm install
+    startCommand: npm run worker
+    plan: starter
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: scope-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: scope-redis
+          property: connectionString
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: HUNTER_API_KEY
+        sync: false
+      - key: APIFY_API_TOKEN
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: GOOGLE_CSE_ID
+        sync: false
+
+databases:
+  - name: scope-postgres
+    databaseName: scope
+    user: scope_user
+    plan: starter
+
+  - name: scope-redis
+    plan: starter
